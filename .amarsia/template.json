@@ -4,7 +4,7 @@
   "name": "AI Chatbot",
   "description": "A production-ready conversational AI application with streaming responses and durable Amarsia cloud history.",
   "repository": "Amarsia/orcha-chatbot-template",
-  "framework": "nextjs",
+  "framework": "hono",
   "category": "chatbot",
   "agent": {
     "entrypoint": "orcha/index.ts",

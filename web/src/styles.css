@@ -2,6 +2,9 @@
 
 :root {
   color-scheme: light;
+  --font-geist: "Geist Variable";
+  --font-geist-mono: "Geist Mono Variable";
+  --font-serif: "Newsreader Variable";
   --page: var(--config-light-bg, #faf9f5);
   --surface: var(--config-light-bg, #faf9f5);
   --surface-elevated: #ffffff;

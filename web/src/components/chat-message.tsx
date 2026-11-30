@@ -1,5 +1,3 @@
-"use client";
-
 import {
   AlertCircle,
   Bot,
@@ -22,7 +20,7 @@ import type {
   ChatActivity,
   ChatAttachment,
   ChatMessage as ChatMessageValue,
-} from "@/lib/chat-types";
+} from "@/server/lib/chat-types";
 
 function formatName(name: string): string {
   return name.replace(/[_-]+/g, " ");
@@ -206,14 +204,17 @@ function ActivityStep({ activity }: { activity: ChatActivity }) {
 function ActivityGroup({
   activities,
   isPending,
+  hasContent,
 }: {
   activities: ChatActivity[];
   isPending?: boolean;
+  hasContent?: boolean;
 }) {
-  const [groupOpen, setGroupOpen] = useState(false);
+  const [userOpen, setUserOpen] = useState<boolean | null>(null);
 
   const runningItem = activities.find((item) => item.status === "running");
-  const isOpen = Boolean(runningItem) || groupOpen;
+  const isThinkingBetweenSteps = Boolean(isPending && !runningItem && !hasContent);
+  const isOpen = userOpen !== null ? userOpen : Boolean(isPending);
 
   const summaryText = runningItem
     ? runningItem.kind === "action"
@@ -223,25 +224,27 @@ function ActivityGroup({
         : runningItem.kind === "skill"
           ? `Loading ${formatName(runningItem.name)}…`
           : "Thinking…"
-    : activities.length === 1
-      ? activities[0].kind === "reasoning"
-        ? "Thought process"
-        : activities[0].kind === "action"
-          ? `Used ${formatName(activities[0].name)}`
-          : activities[0].kind === "subagent"
-            ? `Subagent ${formatName(activities[0].agent)}`
-            : `Skill ${formatName(activities[0].name)}`
-      : `${activities.length} steps`;
+    : isThinkingBetweenSteps
+      ? "Thinking…"
+      : activities.length === 1
+        ? activities[0].kind === "reasoning"
+          ? "Thought process"
+          : activities[0].kind === "action"
+            ? `Used ${formatName(activities[0].name)}`
+            : activities[0].kind === "subagent"
+              ? `Subagent ${formatName(activities[0].agent)}`
+              : `Skill ${formatName(activities[0].name)}`
+        : `${activities.length} steps`;
 
   return (
     <div className="steps-block">
       <button
         type="button"
         className="steps-summary"
-        onClick={() => setGroupOpen((current) => !current)}
+        onClick={() => setUserOpen((current) => !(current !== null ? current : Boolean(isPending)))}
         aria-expanded={isOpen}
       >
-        {isPending && runningItem ? (
+        {isPending && (runningItem || isThinkingBetweenSteps) ? (
           <Loader2 className="step-icon animate-spin" />
         ) : null}
         <span>{summaryText}</span>
@@ -290,7 +293,7 @@ function Attachments({
               className="attachment-image-link"
               title={file.name}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {/* Preview uploaded image */}
               <img src={file.url} alt={file.name} />
             </a>
           );
@@ -348,7 +351,6 @@ export function ChatMessage({ message }: { message: ChatMessageValue }) {
   return (
     <article className="message-row">
       <div className="assistant-avatar" aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={appConfig.icon} alt="" className="h-full w-full object-cover" />
       </div>
       <div className="assistant-message">
@@ -359,7 +361,11 @@ export function ChatMessage({ message }: { message: ChatMessageValue }) {
         ) : null}
 
         {hasActivities ? (
-          <ActivityGroup activities={message.activities!} isPending={message.pending} />
+          <ActivityGroup
+            activities={message.activities!}
+            isPending={message.pending}
+            hasContent={Boolean(message.content)}
+          />
         ) : null}
 
         {message.content ? (

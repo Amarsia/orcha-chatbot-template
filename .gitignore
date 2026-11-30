@@ -1,21 +1,8 @@
-# Dependencies
-node_modules/
-
-# Next.js
-.next/
-out/
-
-# Orcha generated state
+node_modules
+dist
 .orcha/
-
-# Environment
 .env
 .env.local
-.env.*.local
-
-# Tooling
+*.log
 *.tsbuildinfo
 .DS_Store
-npm-debug.log*
-yarn-debug.log*
-pnpm-debug.log*

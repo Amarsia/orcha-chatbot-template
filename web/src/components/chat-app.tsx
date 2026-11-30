@@ -1,5 +1,3 @@
-"use client";
-
 import {
   ArrowUp,
   Check,
@@ -20,15 +18,15 @@ import {
   useState,
 } from "react";
 
-import { ChatMessage } from "@/components/chat-message";
-import { ThemeSelector } from "@/components/theme-selector";
+import { ChatMessage } from "@/web/src/components/chat-message";
+import { ThemeSelector } from "@/web/src/components/theme-selector";
 import { appConfig } from "@/config/app";
 import {
   type ChatActivity,
   type ChatAttachment,
   type ChatMessage as ChatMessageValue,
   type SessionSummary,
-} from "@/lib/chat-types";
+} from "@/server/lib/chat-types";
 
 type StreamEvent = {
   type?: unknown;
@@ -536,7 +534,7 @@ export function ChatApp() {
             aria-label={`${appConfig.name} home`}
           >
             <span className="brand-mark">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {/* Brand icon */}
               <img src={appConfig.icon} alt="" className="h-full w-full object-cover" />
             </span>
             <span className="brand-copy">
@@ -649,7 +647,7 @@ export function ChatApp() {
             <div className="welcome-stage">
               <div className="welcome-heading">
                 <div className="welcome-mark">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {/* Brand icon */}
                   <img src={appConfig.icon} alt={appConfig.name} className="h-full w-full object-cover" />
                 </div>
                 <h1>{appConfig.welcome.title}</h1>

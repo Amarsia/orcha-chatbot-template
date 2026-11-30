@@ -1,12 +1,43 @@
-import "server-only";
-
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { appConfig } from "@/config/app";
 
-const UPLOADS_ROOT = path.resolve(process.cwd(), ".orcha", "uploads");
+const UPLOADS_ROOT = process.env.UPLOAD_DIR?.trim()
+  ? path.resolve(process.env.UPLOAD_DIR.trim())
+  : path.resolve(process.cwd(), ".orcha", "uploads");
+const UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
+const SWEEP_INTERVAL_MS = 15 * 60 * 1000;
+let lastSweepAt = 0;
+
+async function sweepExpiredUploads() {
+  const now = Date.now();
+  if (now - lastSweepAt < SWEEP_INTERVAL_MS) return;
+  lastSweepAt = now;
+  try {
+    const visitorDirs = await readdir(UPLOADS_ROOT, { withFileTypes: true });
+    for (const dirEntry of visitorDirs) {
+      if (!dirEntry.isDirectory()) continue;
+      const dirPath = path.join(UPLOADS_ROOT, dirEntry.name);
+      const files = await readdir(dirPath, { withFileTypes: true });
+      for (const fileEntry of files) {
+        if (!fileEntry.isFile()) continue;
+        const fullPath = path.join(dirPath, fileEntry.name);
+        const info = await stat(fullPath).catch(() => null);
+        if (info && now - info.mtimeMs > UPLOAD_TTL_MS) {
+          await rm(fullPath, { force: true }).catch(() => {});
+        }
+      }
+      const remaining = await readdir(dirPath).catch(() => ["keep"]);
+      if (remaining.length === 0) {
+        await rm(dirPath, { recursive: true, force: true }).catch(() => {});
+      }
+    }
+  } catch {
+    // Ignore sweep errors when uploads directory does not exist yet
+  }
+}
 const FILE_ID_PATTERN = /^[a-zA-Z0-9_-]{8,128}$/;
 
 const EXT_TO_MIME: Record<string, string> = {
@@ -97,7 +128,10 @@ export async function saveVisitorUpload(visitorId: string, file: File): Promise<
     throw new UploadError("Cannot upload an empty file.", 400);
   }
   if (file.size > maxBytes) {
-    throw new UploadError(`"${sanitizeFileName(file.name)}" exceeds the ${appConfig.maxFileSizeMb} MB limit.`, 400);
+    throw new UploadError(
+      `"${sanitizeFileName(file.name)}" exceeds the ${appConfig.maxFileSizeMb} MB limit.`,
+      400,
+    );
   }
 
   const { mimeType, ext } = resolveMimeType(file);
@@ -118,6 +152,7 @@ export async function saveVisitorUpload(visitorId: string, file: File): Promise<
 
   await writeFile(path.join(dir, fileName), buffer);
   await writeFile(path.join(dir, `${id}.meta.json`), JSON.stringify(meta), "utf8");
+  void sweepExpiredUploads();
   return meta;
 }
 

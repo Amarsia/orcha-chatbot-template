@@ -1,7 +1,6 @@
-"use client";
-
 import { Laptop, Moon, Sun } from "lucide-react";
-import { useTheme } from "next-themes";
+
+import { useTheme } from "@/web/src/components/theme-provider";
 
 const options = [
   { value: "light", label: "Light", icon: Sun },

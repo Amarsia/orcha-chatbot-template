@@ -1,9 +1,7 @@
-import "server-only";
-
 import type { AgentRuntime, SessionEvent } from "orchajs";
 
-import type { ChatActivity, ChatAttachment, ChatMessage } from "@/lib/chat-types";
-import { attachmentFromStoredFilePath } from "@/lib/uploads";
+import type { ChatActivity, ChatAttachment, ChatMessage } from "@/server/lib/chat-types";
+import { attachmentFromStoredFilePath } from "@/server/lib/uploads";
 
 export async function readAllSessionEvents(
   assistant: AgentRuntime,

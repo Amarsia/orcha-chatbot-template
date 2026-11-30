@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" suppressHydrationWarning>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nova</title>
+    <meta name="description" content="A focused AI workspace powered by OrchaJS." />
+    <link rel="icon" href="/orcha-mark.svg" />
+    <script>
+      (function () {
+        try {
+          var key = "orcha-chat-theme";
+          var stored = localStorage.getItem(key);
+          var theme = stored === "light" || stored === "dark" || stored === "system" ? stored : "system";
+          var resolved =
+            theme === "system"
+              ? window.matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light"
+              : theme;
+          document.documentElement.classList.toggle("dark", resolved === "dark");
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
