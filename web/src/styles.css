@@ -464,6 +464,7 @@ textarea:focus-visible {
 .messages-viewport {
   min-height: 0;
   flex: 1;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-behavior: smooth;
@@ -1280,16 +1281,96 @@ a.attachment-chip:hover {
     backdrop-filter: blur(2px);
   }
 
+  .chat-header {
+    height: 50px;
+    padding: 0 12px;
+  }
+
+  .welcome-stage {
+    width: calc(100% - 24px);
+    padding: 20px 0 32px;
+  }
+
+  .welcome-heading {
+    gap: 10px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+
+  .welcome-heading h1 {
+    font-size: clamp(24px, 7vw, 32px);
+  }
+
+  .welcome-subtitle {
+    margin: -10px 0 18px;
+    font-size: 13.5px;
+  }
+
+  .prompt-pills {
+    gap: 6px;
+    margin-top: 14px;
+  }
+
+  .prompt-pill {
+    max-width: 100%;
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
   .message-list {
-    width: calc(100% - 28px);
+    width: calc(100% - 24px);
+    padding: 14px 0 48px;
+  }
+
+  .message-row {
+    gap: 10px;
+    margin: 0 0 20px;
   }
 
   .message-user-col {
-    max-width: 88%;
+    max-width: 90%;
+  }
+
+  .user-message {
+    padding: 10px 14px;
+    font-size: 14.5px;
+    overflow-wrap: anywhere;
+  }
+
+  .assistant-message {
+    font-size: 14.5px;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+
+  .assistant-message table {
+    display: block;
+    overflow-x: auto;
+    max-width: 100%;
   }
 
   .composer-region {
-    padding: 0 10px 10px;
+    padding: 0 10px max(10px, env(safe-area-inset-bottom));
+  }
+
+  .composer-input-wrap {
+    padding: 12px 14px 4px;
+  }
+
+  .composer-attach-btn,
+  .send-button {
+    width: 36px;
+    height: 36px;
+  }
+
+  .composer-note {
+    font-size: 10.5px;
+  }
+}
+
+@media (hover: none) {
+  .conversation-item time {
+    opacity: 0.8;
   }
 }
 
