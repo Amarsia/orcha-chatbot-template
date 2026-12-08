@@ -87,6 +87,31 @@ function resultOutput(value: unknown): { output?: string; error?: string } {
   return { output: outputToText(result.output) };
 }
 
+function BrandIcon({ src, alt, className }: { src: string; alt: string; className?: string }) {
+  if (src === "/orcha-mark.svg") {
+    return (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 64 64"
+        fill="none"
+        aria-hidden={!alt || undefined}
+        className={className}
+      >
+        <rect width="64" height="64" rx="18" fill="#1D1C1A" />
+        <path
+          d="M32 14.5c1.5 9.2 6.3 14 15.5 15.5-9.2 1.5-14 6.3-15.5 15.5C30.5 36.3 25.7 31.5 16.5 30 25.7 28.5 30.5 23.7 32 14.5Z"
+          fill="#F7F6F3"
+        />
+        <path
+          d="M47.5 38.5c.6 3.7 2.8 5.9 6.5 6.5-3.7.6-5.9 2.8-6.5 6.5-.6-3.7-2.8-5.9-6.5-6.5 3.7-.6 5.9-2.8 6.5-6.5Z"
+          fill="#DC725C"
+        />
+      </svg>
+    );
+  }
+  return <img src={src} alt={alt} decoding="sync" className={className} />;
+}
+
 function formatRelativeTime(value: string): string {
   const timestamp = Date.parse(value);
   if (!Number.isFinite(timestamp)) return "";
@@ -534,7 +559,7 @@ export function ChatApp() {
           >
             <span className="brand-mark">
               {/* Brand icon */}
-              <img src={appConfig.icon} alt="" className="h-full w-full object-cover" />
+              <BrandIcon src={appConfig.icon} alt="" className="h-full w-full object-cover" />
             </span>
             <span className="brand-copy">
               <strong>{appConfig.name}</strong>
@@ -655,7 +680,7 @@ export function ChatApp() {
               <div className="welcome-heading">
                 <div className="welcome-mark">
                   {/* Brand icon */}
-                  <img src={appConfig.icon} alt={appConfig.name} className="h-full w-full object-cover" />
+                  <BrandIcon src={appConfig.icon} alt={appConfig.name} className="h-full w-full object-cover" />
                 </div>
                 <h1>{appConfig.welcome.title}</h1>
               </div>
