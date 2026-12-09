@@ -42,7 +42,6 @@ const FILE_ID_PATTERN = /^[a-zA-Z0-9_-]{8,128}$/;
 
 const EXT_TO_MIME: Record<string, string> = {
   ".csv": "text/csv",
-  ".doc": "application/msword",
   ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   ".gif": "image/gif",
   ".jpeg": "image/jpeg",
@@ -51,19 +50,24 @@ const EXT_TO_MIME: Record<string, string> = {
   ".md": "text/markdown",
   ".pdf": "application/pdf",
   ".png": "image/png",
+  ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  ".tsv": "text/tab-separated-values",
   ".txt": "text/plain",
   ".webp": "image/webp",
-  ".xls": "application/vnd.ms-excel",
   ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ".xml": "application/xml",
+  ".yaml": "application/yaml",
+  ".yml": "application/yaml",
 };
 
 const MIME_TO_EXT: Record<string, string> = {
   "application/json": ".json",
-  "application/msword": ".doc",
   "application/pdf": ".pdf",
-  "application/vnd.ms-excel": ".xls",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+  "application/xml": ".xml",
+  "application/yaml": ".yaml",
   "image/gif": ".gif",
   "image/jpeg": ".jpg",
   "image/png": ".png",
@@ -71,6 +75,9 @@ const MIME_TO_EXT: Record<string, string> = {
   "text/csv": ".csv",
   "text/markdown": ".md",
   "text/plain": ".txt",
+  "text/tab-separated-values": ".tsv",
+  "text/xml": ".xml",
+  "text/yaml": ".yaml",
 };
 
 export type StoredUploadMeta = {

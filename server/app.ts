@@ -201,7 +201,9 @@ app.post("/api/chat", async (c) => {
       headers: withVisitorCookie(
         {
           "Content-Type": "application/x-ndjson; charset=utf-8",
-          "Cache-Control": "no-store",
+          "Cache-Control": "no-cache, no-store, no-transform",
+          "X-Accel-Buffering": "no",
+          Connection: "keep-alive",
           "X-Content-Type-Options": "nosniff",
         },
         visitor.setCookie,
