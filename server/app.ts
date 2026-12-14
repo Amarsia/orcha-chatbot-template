@@ -17,7 +17,6 @@ import { resolveVisitorUpload, saveVisitorUpload, UploadError } from "@/server/l
 import { resolveVisitor, withVisitorCookie } from "@/server/lib/visitor";
 
 type AttachmentInput = { id?: unknown };
-
 type ChatRequest = {
   message?: unknown;
   sessionId?: unknown;
@@ -48,11 +47,16 @@ app.onError((error, c) => {
 app.get("/healthz", (c) => c.json({ ok: true }));
 
 app.post("/api/chat", async (c) => {
+  const visitor = resolveVisitor(c.req.raw);
+
   let body: ChatRequest;
   try {
     body = (await c.req.json()) as ChatRequest;
   } catch {
-    return Response.json({ error: "Request body must be valid JSON." }, { status: 400 });
+    return Response.json(
+      { error: "Request body must be valid JSON." },
+      { status: 400, headers: withVisitorCookie(undefined, visitor) },
+    );
   }
 
   const message = typeof body.message === "string" ? body.message.trim() : "";
@@ -67,31 +71,33 @@ app.post("/api/chat", async (c) => {
   if (message.length > 20_000) {
     return Response.json(
       { error: "Message must be 20,000 characters or fewer." },
-      { status: 400 },
+      { status: 400, headers: withVisitorCookie(undefined, visitor) },
     );
   }
   if (rawAttachments.length > 10) {
     return Response.json(
       { error: "At most 10 attachments can be sent per message." },
-      { status: 400 },
+      { status: 400, headers: withVisitorCookie(undefined, visitor) },
     );
   }
   if (!message && rawAttachments.length === 0) {
     return Response.json(
       { error: "Please enter a message or attach a file." },
-      { status: 400 },
+      { status: 400, headers: withVisitorCookie(undefined, visitor) },
     );
   }
 
   try {
-    const visitor = resolveVisitor(c.req.raw);
     const contentItems: MessageContentInput[] = [];
     let firstFileName = "";
 
     for (const item of rawAttachments) {
       const id = typeof item?.id === "string" ? item.id.trim() : "";
       if (!id) {
-        return Response.json({ error: "Invalid attachment reference." }, { status: 400 });
+        return Response.json(
+          { error: "Invalid attachment reference." },
+          { status: 400, headers: withVisitorCookie(undefined, visitor) },
+        );
       }
       const { meta, filePath } = await resolveVisitorUpload(visitor.id, id);
       if (!firstFileName) firstFileName = meta.name;
@@ -114,7 +120,10 @@ app.post("/api/chat", async (c) => {
     if (currentSessionId) {
       const session = await assistant.get(currentSessionId);
       if (session.metadata.visitorId !== visitor.id) {
-        return Response.json({ error: "Conversation not found." }, { status: 404 });
+        return Response.json(
+          { error: "Conversation not found." },
+          { status: 404, headers: withVisitorCookie(undefined, visitor) },
+        );
       }
       const prior = await assistant.events(currentSessionId, { page: 1, pageSize: 1 });
       baselineSequence = prior.throughSequence;
@@ -165,7 +174,7 @@ app.post("/api/chat", async (c) => {
 
         const pollTimer = setInterval(() => {
           void syncActivities();
-        }, 800);
+        }, 1000);
 
         void (async () => {
           try {
@@ -207,12 +216,15 @@ app.post("/api/chat", async (c) => {
           Connection: "keep-alive",
           "X-Content-Type-Options": "nosniff",
         },
-        visitor.setCookie,
+        visitor,
       ),
     });
   } catch (error) {
     if (error instanceof UploadError) {
-      return Response.json({ error: error.message }, { status: error.status });
+      return Response.json(
+        { error: error.message },
+        { status: error.status, headers: withVisitorCookie(undefined, visitor) },
+      );
     }
     const errMsg =
       error instanceof AppConfigurationError
@@ -220,21 +232,24 @@ app.post("/api/chat", async (c) => {
         : "The assistant could not be started.";
     return Response.json(
       { error: errMsg },
-      { status: error instanceof AppConfigurationError ? 503 : 500 },
+      {
+        status: error instanceof AppConfigurationError ? 503 : 500,
+        headers: withVisitorCookie(undefined, visitor),
+      },
     );
   }
 });
 
 app.get("/api/sessions", async (c) => {
+  const visitor = resolveVisitor(c.req.raw);
   try {
-    const visitor = resolveVisitor(c.req.raw);
     const sessions = await getAssistant().list({
       page: 1,
       pageSize: 100,
       metadata: { visitorId: visitor.id },
     });
     return Response.json(sessions, {
-      headers: withVisitorCookie({ "Cache-Control": "no-store" }, visitor.setCookie),
+      headers: withVisitorCookie({ "Cache-Control": "no-store" }, visitor),
     });
   } catch (error) {
     const message =
@@ -243,23 +258,32 @@ app.get("/api/sessions", async (c) => {
         : "Conversations could not be loaded.";
     return Response.json(
       { error: message },
-      { status: error instanceof AppConfigurationError ? 503 : 500 },
+      {
+        status: error instanceof AppConfigurationError ? 503 : 500,
+        headers: withVisitorCookie(undefined, visitor),
+      },
     );
   }
 });
 
 app.get("/api/sessions/:sessionId", async (c) => {
+  const visitor = resolveVisitor(c.req.raw);
   const sessionId = c.req.param("sessionId");
   if (!sessionId.startsWith("ses_")) {
-    return Response.json({ error: "Invalid conversation ID." }, { status: 400 });
+    return Response.json(
+      { error: "Invalid conversation ID." },
+      { status: 400, headers: withVisitorCookie(undefined, visitor) },
+    );
   }
 
   try {
-    const visitor = resolveVisitor(c.req.raw);
     const assistant = getAssistant();
     const session = await assistant.get(sessionId);
     if (session.metadata.visitorId !== visitor.id) {
-      return Response.json({ error: "Conversation not found." }, { status: 404 });
+      return Response.json(
+        { error: "Conversation not found." },
+        { status: 404, headers: withVisitorCookie(undefined, visitor) },
+      );
     }
 
     const events = await readAllSessionEvents(assistant, sessionId);
@@ -268,7 +292,7 @@ app.get("/api/sessions/:sessionId", async (c) => {
     return Response.json(
       { ...session, messages },
       {
-        headers: withVisitorCookie({ "Cache-Control": "no-store" }, visitor.setCookie),
+        headers: withVisitorCookie({ "Cache-Control": "no-store" }, visitor),
       },
     );
   } catch (error) {
@@ -278,7 +302,10 @@ app.get("/api/sessions/:sessionId", async (c) => {
         : "Conversation could not be loaded.";
     return Response.json(
       { error: message },
-      { status: error instanceof AppConfigurationError ? 503 : 404 },
+      {
+        status: error instanceof AppConfigurationError ? 503 : 404,
+        headers: withVisitorCookie(undefined, visitor),
+      },
     );
   }
 });
@@ -292,7 +319,7 @@ app.post("/api/uploads", async (c) => {
   } catch {
     return Response.json(
       { error: "Expected multipart/form-data request." },
-      { status: 400, headers: withVisitorCookie(undefined, visitor.setCookie) },
+      { status: 400, headers: withVisitorCookie(undefined, visitor) },
     );
   }
 
@@ -300,7 +327,7 @@ app.post("/api/uploads", async (c) => {
   if (!(file instanceof File)) {
     return Response.json(
       { error: "No file provided." },
-      { status: 400, headers: withVisitorCookie(undefined, visitor.setCookie) },
+      { status: 400, headers: withVisitorCookie(undefined, visitor) },
     );
   }
 
@@ -314,14 +341,14 @@ app.post("/api/uploads", async (c) => {
         size: meta.size,
         url: `/api/uploads/${encodeURIComponent(meta.id)}`,
       },
-      { headers: withVisitorCookie(undefined, visitor.setCookie) },
+      { headers: withVisitorCookie(undefined, visitor) },
     );
   } catch (error) {
     const status = error instanceof UploadError ? error.status : 500;
     const message = error instanceof Error ? error.message : "Could not upload file.";
     return Response.json(
       { error: message },
-      { status, headers: withVisitorCookie(undefined, visitor.setCookie) },
+      { status, headers: withVisitorCookie(undefined, visitor) },
     );
   }
 });
@@ -342,7 +369,7 @@ app.get("/api/uploads/:fileId", async (c) => {
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
       },
-      visitor.setCookie,
+      visitor,
     );
     return new Response(bytes, { headers });
   } catch (error) {
@@ -350,7 +377,7 @@ app.get("/api/uploads/:fileId", async (c) => {
     const message = error instanceof Error ? error.message : "Attachment not found.";
     return Response.json(
       { error: message },
-      { status, headers: withVisitorCookie(undefined, visitor.setCookie) },
+      { status, headers: withVisitorCookie(undefined, visitor) },
     );
   }
 });
@@ -363,6 +390,7 @@ if (process.env.NODE_ENV === "production" && existsSync(indexPath)) {
   const renderAppHtml = (c: Context) => {
     const visitor = resolveVisitor(c.req.raw);
     if (visitor.setCookie) c.header("Set-Cookie", visitor.setCookie);
+    c.header("X-Orcha-Visitor-Id", visitor.token);
     c.header("Cache-Control", "no-store");
     return c.html(
       applyHtmlMeta(indexHtml, {

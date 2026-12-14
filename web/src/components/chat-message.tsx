@@ -8,6 +8,7 @@ import {
   FileText,
   Image as ImageIcon,
   Loader2,
+  RotateCcw,
   Sparkles,
   Wrench,
 } from "lucide-react";
@@ -330,7 +331,15 @@ function Attachments({
   );
 }
 
-export function ChatMessage({ message }: { message: ChatMessageValue }) {
+export function ChatMessage({
+  message,
+  canRetry,
+  onRetry,
+}: {
+  message: ChatMessageValue;
+  canRetry?: boolean;
+  onRetry?: () => void;
+}) {
   if (message.role === "user") {
     return (
       <article className="message-row message-row-user">
@@ -380,6 +389,21 @@ export function ChatMessage({ message }: { message: ChatMessageValue }) {
 
         {message.pending && message.content ? (
           <span className="streaming-cursor" aria-hidden="true" />
+        ) : null}
+
+        {message.error && !message.pending ? (
+          <div className="message-error-card" role="alert">
+            <div className="message-error-row">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{message.error}</span>
+            </div>
+            {canRetry && onRetry ? (
+              <button type="button" className="retry-button" onClick={onRetry}>
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Retry</span>
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </article>

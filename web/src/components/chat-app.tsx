@@ -27,6 +27,36 @@ import {
   type SessionSummary,
 } from "@/server/lib/chat-types";
 
+const VISITOR_STORAGE_KEY = "orcha_visitor_token";
+
+function readStoredVisitorToken(): string | null {
+  try {
+    return window.sessionStorage.getItem(VISITOR_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredVisitorToken(token: string | null) {
+  if (!token) return;
+  try {
+    window.sessionStorage.setItem(VISITOR_STORAGE_KEY, token);
+  } catch {
+    // Ignore storage errors inside restricted iframes
+  }
+}
+
+async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const headers = new Headers(init?.headers);
+  const token = readStoredVisitorToken();
+  if (token && !headers.has("X-Orcha-Visitor-Id")) {
+    headers.set("X-Orcha-Visitor-Id", token);
+  }
+  const response = await fetch(input, { ...init, headers });
+  writeStoredVisitorToken(response.headers.get("x-orcha-visitor-id"));
+  return response;
+}
+
 type StreamEvent = {
   type?: unknown;
   sessionId?: unknown;
@@ -149,7 +179,7 @@ export function ChatApp() {
 
   const refreshSessions = useCallback(async () => {
     try {
-      const response = await fetch("/api/sessions", { cache: "no-store" });
+      const response = await apiFetch("/api/sessions", { cache: "no-store" });
       const data = (await response.json()) as SessionListResponse;
       if (response.ok && Array.isArray(data.items)) {
         setSessions(data.items);
@@ -166,7 +196,7 @@ export function ChatApp() {
     setIsSidebarOpen(false);
     setError(undefined);
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/sessions/${encodeURIComponent(nextSessionId)}`,
         { cache: "no-store" },
       );
@@ -237,7 +267,7 @@ export function ChatApp() {
       try {
         const formData = new FormData();
         formData.append("file", file);
-        const response = await fetch("/api/uploads", {
+        const response = await apiFetch("/api/uploads", {
           method: "POST",
           body: formData,
         });
@@ -284,7 +314,7 @@ export function ChatApp() {
 
   const updateAssistant = (
     id: string,
-    update: Partial<Pick<ChatMessageValue, "content" | "pending" | "activities">>,
+    update: Partial<Pick<ChatMessageValue, "content" | "pending" | "activities" | "error">>,
   ) => {
     setMessages((current) =>
       current.map((message) =>
@@ -303,54 +333,18 @@ export function ChatApp() {
     !hasUploading &&
     isReady;
 
-  const sendMessage = async (rawMessage: string) => {
-    const message = rawMessage.trim();
-    if ((!message && readyAttachments.length === 0) || isSending || hasUploading || !isReady) {
-      return;
-    }
-
-    const attachmentsToSend: ChatAttachment[] = readyAttachments.map((item) => ({
-      id: item.id,
-      name: item.name,
-      mimeType: item.mimeType,
-      url: item.url,
-    }));
-
-    const userMessageId = crypto.randomUUID();
-    const assistantMessageId = crypto.randomUUID();
-    setMessages((current) => [
-      ...current,
-      {
-        id: userMessageId,
-        role: "user",
-        content: message,
-        attachments: attachmentsToSend.length > 0 ? attachmentsToSend : undefined,
-        createdAt: new Date().toISOString(),
-      },
-      {
-        id: assistantMessageId,
-        role: "assistant",
-        content: "",
-        activities: [],
-        createdAt: new Date().toISOString(),
-        pending: true,
-      },
-    ]);
-    setInput("");
-    setAttachments([]);
-    if (textareaRef.current) textareaRef.current.style.height = "auto";
+  const streamAssistantTurn = async (
+    assistantMessageId: string,
+    payload: { message: string; sessionId?: string; attachments: Array<{ id?: string }> },
+  ) => {
     setError(undefined);
     setIsSending(true);
 
     try {
-      const response = await fetch("/api/chat", {
+      const response = await apiFetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message,
-          sessionId,
-          attachments: attachmentsToSend.map((item) => ({ id: item.id })),
-        }),
+        body: JSON.stringify(payload),
       });
       if (!response.ok || !response.body) {
         const data = (await response.json().catch(() => ({}))) as {
@@ -421,15 +415,86 @@ export function ChatApp() {
         sendError instanceof Error
           ? sendError.message
           : "The assistant could not complete this response.";
-      setError(message);
-      updateAssistant(assistantMessageId, {
-        content: `I couldn't complete that response. ${message}`,
-      });
+      updateAssistant(assistantMessageId, { error: message });
     } finally {
       updateAssistant(assistantMessageId, { pending: false });
       setIsSending(false);
       void refreshSessions();
     }
+  };
+
+  const sendMessage = async (rawMessage: string) => {
+    const message = rawMessage.trim();
+    if ((!message && readyAttachments.length === 0) || isSending || hasUploading || !isReady) {
+      return;
+    }
+
+    const attachmentsToSend: ChatAttachment[] = readyAttachments.map((item) => ({
+      id: item.id,
+      name: item.name,
+      mimeType: item.mimeType,
+      url: item.url,
+    }));
+
+    const userMessageId = crypto.randomUUID();
+    const assistantMessageId = crypto.randomUUID();
+    setMessages((current) => [
+      ...current,
+      {
+        id: userMessageId,
+        role: "user",
+        content: message,
+        attachments: attachmentsToSend.length > 0 ? attachmentsToSend : undefined,
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: assistantMessageId,
+        role: "assistant",
+        content: "",
+        activities: [],
+        createdAt: new Date().toISOString(),
+        pending: true,
+      },
+    ]);
+    setInput("");
+    setAttachments([]);
+    if (textareaRef.current) textareaRef.current.style.height = "auto";
+
+    await streamAssistantTurn(assistantMessageId, {
+      message,
+      sessionId,
+      attachments: attachmentsToSend.map((item) => ({ id: item.id })),
+    });
+  };
+
+  const retryFailedMessage = async (assistantIndex: number) => {
+    if (isSending || !isReady) return;
+    const targetAssistant = messages[assistantIndex];
+    if (!targetAssistant || targetAssistant.role !== "assistant") return;
+
+    let lastUser: ChatMessageValue | undefined;
+    for (let i = assistantIndex - 1; i >= 0; i -= 1) {
+      if (messages[i].role === "user") {
+        lastUser = messages[i];
+        break;
+      }
+    }
+    if (!lastUser) return;
+
+    updateAssistant(targetAssistant.id, {
+      content: "",
+      activities: [],
+      error: undefined,
+      pending: true,
+    });
+
+    await streamAssistantTurn(targetAssistant.id, {
+      message: lastUser.content,
+      sessionId,
+      attachments: (lastUser.attachments ?? [])
+        .filter((item) => item.id)
+        .map((item) => ({ id: item.id })),
+    });
   };
 
   const submit = (event: FormEvent) => {
@@ -709,8 +774,17 @@ export function ChatApp() {
             </div>
           ) : (
             <div className="message-list" aria-live="polite">
-              {messages.map((message) => (
-                <ChatMessage key={message.id} message={message} />
+              {messages.map((message, index) => (
+                <ChatMessage
+                  key={message.id}
+                  message={message}
+                  canRetry={
+                    !isSending &&
+                    index === messages.length - 1 &&
+                    Boolean(message.error)
+                  }
+                  onRetry={() => void retryFailedMessage(index)}
+                />
               ))}
               <div ref={endRef} />
             </div>

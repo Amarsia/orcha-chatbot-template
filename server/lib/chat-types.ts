@@ -54,6 +54,7 @@ export type ChatMessage = {
   content: string;
   attachments?: ChatAttachment[];
   activities?: ChatActivity[];
+  error?: string;
   createdAt: string;
   pending?: boolean;
 };

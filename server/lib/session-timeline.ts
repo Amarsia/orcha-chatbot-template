@@ -326,6 +326,17 @@ export async function buildMessagesFromEvents(
     ) {
       const target = ensureAssistant(event.timestamp, `msg-${event.sequence}`);
       applyEventToActivities(target.activities!, event);
+      continue;
+    }
+
+    if (event.type === "run.failed") {
+      const target = ensureAssistant(event.timestamp, `msg-${event.sequence}`);
+      const errObj = data.error as { message?: unknown } | undefined;
+      target.error =
+        typeof errObj?.message === "string" && errObj.message.trim()
+          ? errObj.message
+          : "The assistant could not complete this response.";
+      target.createdAt = event.timestamp;
     }
   }
 
